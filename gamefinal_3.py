@@ -16,7 +16,6 @@ except ImportError:
 print(f"[INFO] Active Python: {sys.executable} | Numba JIT: {HAS_NUMBA}")
 
 # =========================================================
-# 1. INITIALIZATION & SETTINGS
 # =========================================================
 pygame.init()
 
@@ -24,22 +23,22 @@ WIDTH, HEIGHT = 1150, 820
 screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
 pygame.display.set_caption("Worm's Garden Adventure 3D")
 
-# 关闭文本输入法拦截，确保 Windows 中英文输入法下按键秒响应
+
 pygame.key.stop_text_input()
 
 clock = pygame.time.Clock()
 FPS = 60
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# 内部渲染分辨率预设 (按 F5 循环切换)
+
 QUALITY_PRESETS = [
-    ("FAST", 360),       # 极速模式 (360p)
-    ("BALANCED", 480),   # 默认流畅高清模式 (480p)
-    ("SHARP", 720),      # 超清模式 (720p)
-    ("NATIVE", None),    # 1:1 匹配当前窗口分辨率
+    ("FAST", 360),       
+    ("BALANCED", 480),   
+    ("SHARP", 720),      
+    ("NATIVE", None),    
 ]
 
-# 场景配色
+
 BLACK = (10, 10, 16)
 WHITE = (255, 255, 255)
 RED = (255, 0, 0)
@@ -73,7 +72,7 @@ BIRD_BODY = (18, 18, 26)
 BIRD_WING = (45, 45, 62)
 BIRD_BEAK = (255, 175, 30)
 
-# 游戏与 3D 空间比例参数
+
 COLS = 23
 ROWS = 15
 CELL = 50.0
@@ -109,7 +108,7 @@ FINISH_CELL = (COLS - 1, ROWS // 2)
 NEAR_PLANE = 0.3
 FAR_PLANE = 110.0
 
-# 方向光与环境光照参数
+
 LIGHT_DIR = np.array([0.35, 0.88, 0.32], dtype=np.float32)
 LIGHT_DIR /= np.linalg.norm(LIGHT_DIR)
 LIGHT_TINT = np.array([1.02, 1.01, 0.98], dtype=np.float32)
@@ -127,10 +126,9 @@ small_font = pygame.font.Font(None, 19)
 
 
 # =========================================================
-# 1.5 PILLOW 高清纹理生成与预烘焙光照查找表 (LUT)
 # =========================================================
 def generate_pillow_textures():
-    """使用 Pillow 生成 128x128 无缝平铺草地与石砖纹理，并预烘焙 uint8 光照 LUT"""
+    
     tex_size = 128
 
     grass_path = os.path.join(SCRIPT_DIR, "grass_tex.png")
@@ -194,7 +192,7 @@ STONE_TEX, GRASS_LIT_2D, GRASS_LIT_FLAT, STONE_LUT_2D, STONE_LUT_FLAT = generate
 
 
 def sample_lit_texture_uint8(tex_2d, tex_flat, u, v, bilinear=False):
-    """零 np.floor 偏移整数查找的高速 uint8 纹理采样器 (支持 Nearest 与 Bilinear)"""
+    
     if not bilinear:
         tx = (u * 128.0 + 4096.0).astype(np.int32) & 127
         ty = (v * 128.0 + 4096.0).astype(np.int32) & 127
@@ -223,7 +221,6 @@ def sample_lit_texture_uint8(tex_2d, tex_flat, u, v, bilinear=False):
 
 
 # =========================================================
-# 2. 4x4 3D 矩阵变换与几何数学库
 # =========================================================
 def compute_render_size(win_w, win_h, target_h):
     win_w = max(1, win_w)
@@ -308,7 +305,7 @@ def pos2d_to_3d(pos2d, y=0.0):
 
 
 def clip_textured_triangle_near(v0, v1, v2, uv0, uv1, uv2, near=NEAR_PLANE):
-    """Sutherland-Hodgman 近平面裁剪并同步插值 UV 坐标"""
+    
     poly = [(v0, uv0), (v1, uv1), (v2, uv2)]
     out = []
     for i in range(3):
@@ -342,7 +339,6 @@ def save_clean_screenshot(surface):
 
 
 # =========================================================
-# 3. 3D 基础体素构建辅助函数
 # =========================================================
 _CUBE_VERTS = np.array([
     [-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5],
@@ -373,7 +369,7 @@ def build_box(cx, cy, cz, box_w, box_h, box_d, color, top_color=None, yaw=0.0):
 
 
 def build_textured_wall_box(cx, cy, cz, box_w, box_h, box_d):
-    """构建带完整 6 面 (侧面+顶面) UV 坐标的 3D 石砖墙体"""
+    
     stone_mean = STONE_TEX.mean(axis=(0, 1))
     stone_top = np.clip(stone_mean * 1.24, 0, 255)
     tris, cols = build_box(cx, cy, cz, box_w, box_h, box_d, stone_mean, stone_top)
@@ -422,7 +418,6 @@ def build_ground_disc(cx, y, cz, rx, rz, color, segments=6):
 
 
 # =========================================================
-# 4. 摄像机、双投影与全图/局部视野控制
 # =========================================================
 class Camera:
     def __init__(self):
@@ -451,11 +446,7 @@ class Camera:
         return dist * math.tan(self.fov * 0.5)
 
     def get_cull_params(self, cull_mode="FULL"):
-        """
-        默认 FULL 模式: 完整加载整张迷宫地图 (配合视锥体屏幕边界剔除)，
-        游玩时画面内所有区域完整显示，绝不出现半截裁切边缘；
-        按 V 键可切换至 LOCAL (16.5m 大范围局部模式)。
-        """
+        
         if cull_mode == "FULL":
             return float(self.target[0]), float(self.target[2]), None
 
@@ -590,7 +581,6 @@ class Camera:
 
 
 # =========================================================
-# 5. 游戏核心逻辑 (含 3D 真实高度碰撞 + SHIFT 涡轮冲刺)
 # =========================================================
 DIRECTIONS = {
     "N": (0, -1, "S"),
@@ -715,7 +705,7 @@ class WormGardenGame:
         uv_list = []
         tex_id_list = []
 
-        # 0) 分块草地网格 (每格 2 个三角形，tex_id = 1)
+        
         g_tris = []
         g_uvs = []
         for gz in range(-1, ROWS + 1):
@@ -738,7 +728,7 @@ class WormGardenGame:
         wall_h = 1.25
         wall_w = WALL_THICKNESS * SCALE_2D_TO_3D
 
-        # 1) 石砖墙体 (tex_id = 2)
+        
         for y in range(ROWS + 1):
             for x in range(COLS):
                 has_wall = self.maze[y][x]["walls"]["N"] if y < ROWS else self.maze[ROWS - 1][x]["walls"]["S"]
@@ -1065,7 +1055,6 @@ class WormGardenGame:
 
 
 # =========================================================
-# 6. 全图 / 局部网格构建与 Numba JIT 光栅化管线
 # =========================================================
 def _in_cull_range(wx, wz, cull_cx, cull_cz, cull_r2):
     if cull_r2 is None:
@@ -1402,7 +1391,7 @@ def rasterize_zbuffer_pipeline(
     color_buf, zbuf, pts_2d, cam_z, uvs, tex_ids, base_cols_u8, shade_bins,
     norm_cols, is_ortho, bilinear, fog_enabled, debug_mode
 ):
-    """自适应双后端 Z-Buffer 光栅化器 (支持 Numba JIT 与高速纯 NumPy)"""
+    
     bh, bw, _ = color_buf.shape
 
     ax_all = pts_2d[:, 0, 0]
@@ -1540,7 +1529,7 @@ def rasterize_zbuffer_pipeline(
 
 
 class SoftwareRendererBuffers:
-    """复用内存缓冲区，避免每帧重复分配 NumPy 数组"""
+    
     def __init__(self):
         self.size = (0, 0)
         self.color_buf = None
@@ -1602,7 +1591,7 @@ def render_3d_scene(
     is_ortho = (camera.projection_mode == "ORTHO")
     view = camera.get_view_matrix()
 
-    # 背面剔除
+    
     if is_ortho:
         view_dir = -view[2, :3]
         facing = (all_norms @ view_dir) > 0.0
@@ -1618,7 +1607,7 @@ def render_3d_scene(
 
     cam_tris = np.einsum("ij,nkj->nki", view[:3, :3], vis_tris) + view[:3, 3]
 
-    # 视锥体前后平面剔除
+    
     z_vals = cam_tris[:, :, 2]
     in_frustum = (z_vals.min(axis=1) < -NEAR_PLANE) & (z_vals.max(axis=1) > -FAR_PLANE)
     cam_tris = cam_tris[in_frustum]
@@ -1752,7 +1741,6 @@ def render_3d_scene(
 
 
 # =========================================================
-# 7. 2D 迷你小地图
 # =========================================================
 def draw_minimap(screen, game):
     cell_px = 8
@@ -1783,7 +1771,6 @@ def draw_minimap(screen, game):
 
 
 # =========================================================
-# 8. UI 界面与主循环 (防重叠自适应顶部状态栏)
 # =========================================================
 def draw_ui(
     screen, game, camera, fog_enabled, bilinear_enabled, wall_detail_enabled,
@@ -1798,7 +1785,7 @@ def draw_ui(
     elapsed = time.time() - game.start_time
     mins, secs = int(elapsed // 60), int(elapsed % 60)
 
-    # 左侧状态项按实际宽度依次排列，保证间距干净不挤占
+    
     cur_x = 10
     left_items = [
         (f"LVL:{game.level}", WHITE),
@@ -1811,7 +1798,7 @@ def draw_ui(
         screen.blit(surf, (cur_x, 18))
         cur_x += surf.get_width() + 14
 
-    # 涡轮冲刺能量条 (SHIFT)
+
     bar_x, bar_y, bar_w, bar_h = cur_x + 2, 23, 48, 12
     pygame.draw.rect(screen, (15, 35, 20), (bar_x, bar_y, bar_w, bar_h))
     fill_w = int(bar_w * game.stamina)
@@ -1823,7 +1810,7 @@ def draw_ui(
     screen.blit(dash_lbl, (bar_x + (bar_w - dash_lbl.get_width()) // 2, 7))
     left_end_x = bar_x + bar_w
 
-    # 右上角调试信息覆盖层 (防重叠自适应排布)
+    
     rw, rh = render_size
     tex_mode = "BILIN" if bilinear_enabled else "NEAR"
     dbg_names = {0: "", 1: "|WIRE", 2: "|NORM", 3: "|ZBUF"}
@@ -1874,9 +1861,9 @@ def main():
     wall_detail_enabled = True
     debug_mode = 0
     minimap_enabled = False
-    quality_idx = 1  # 默认 BALANCED (480p)
+    quality_idx = 1  
     cull_modes = ["FULL", "LOCAL"]
-    cull_idx = 0     # 默认进局内即完整加载全图
+    cull_idx = 0     
     t_sec = 0.0
 
     def handle_toggle_char(ch):
