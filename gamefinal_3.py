@@ -133,7 +133,7 @@ def generate_pillow_textures():
 
     grass_path = os.path.join(SCRIPT_DIR, "grass_tex.png")
     rng = random.Random(12)
-    g_img = Image.new("RGB", (tex_size, tex_size), (42, 108, 50))
+    g_img = Image.new("RGB", (tex_size, tex_size), (56, 125, 62))
     g_draw = ImageDraw.Draw(g_img)
     g_draw.rectangle((0, 0, 63, 63), fill=(46, 114, 54))
     g_draw.rectangle((64, 64, 127, 127), fill=(46, 114, 54))
@@ -480,17 +480,26 @@ class Camera:
             if keys[pygame.K_e]:
                 self.orbit_yaw -= 1.65 * dt
 
+        # 限制相机焦点在迷宫内部区域，防止边缘出现大片空置背景
+        map_max_x = COLS * CELL_3D
+        map_max_z = ROWS * CELL_3D
+        margin_x = min(13.5 * self.zoom_scale, map_max_x * 0.45)
+        margin_z = min(8.5 * self.zoom_scale, map_max_z * 0.45)
+        clamped_x = max(margin_x, min(map_max_x - margin_x, float(player_pos3d[0])))
+        clamped_z = max(margin_z, min(map_max_z - margin_z, float(player_pos3d[2])))
+        focus_pos = np.array([clamped_x, float(player_pos3d[1]), clamped_z], dtype=np.float32)
+
         if self.preset == 1:
             base_off = np.array([0.0, 18.0 * self.zoom_scale, 12.0 * self.zoom_scale], dtype=np.float32)
             rot_off = self._rotate_xz(base_off, self.orbit_yaw)
-            desired_eye = player_pos3d + rot_off
-            desired_target = player_pos3d + np.array([0.0, 0.0, -0.5], dtype=np.float32)
+            desired_eye = focus_pos + rot_off
+            desired_target = focus_pos + np.array([0.0, 0.0, -0.5], dtype=np.float32)
             blend_rate = 9.0
         elif self.preset == 2:
             base_off = np.array([-11.0 * self.zoom_scale, 12.5 * self.zoom_scale, 11.0 * self.zoom_scale], dtype=np.float32)
             rot_off = self._rotate_xz(base_off, self.orbit_yaw)
-            desired_eye = player_pos3d + rot_off
-            desired_target = player_pos3d + np.array([0.5, 0.2, -0.5], dtype=np.float32)
+            desired_eye = focus_pos + rot_off
+            desired_target = focus_pos + np.array([0.5, 0.2, -0.5], dtype=np.float32)
             blend_rate = 9.0
         else:
             fx, fz = math.sin(player_yaw), math.cos(player_yaw)
